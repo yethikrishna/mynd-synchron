@@ -1,0 +1,38 @@
+# MYND Synchron Rust Engine Dockerfile
+FROM rust:1.75-alpine AS builder
+
+WORKDIR /app
+
+# Install build dependencies
+RUN apk add --no-cache musl-dev openssl-dev
+
+# Copy Cargo files
+COPY engine/Cargo.toml .
+COPY engine/Cargo.lock .
+
+# Create dummy main to build dependencies
+RUN mkdir src && echo "fn main() {}" > src/main.rs
+RUN cargo build --release
+
+# Copy source
+COPY engine/src/ src/
+
+# Build
+RUN cargo build --release
+
+# Production stage
+FROM alpine:latest
+
+WORKDIR /app
+
+RUN apk add --no-cache libgcc openssl
+
+# Copy built binary
+COPY --from=builder /app/target/release/libmynd_sync_engine.so /app/
+
+EXPOSE 9090
+
+HEALTHCHECK --interval=30s --timeout=3s --start-period=5s --retries=3 \
+  CMD wget --no-verbose --tries=1 --spider http://localhost:9090/health || exit 1
+
+CMD ["/app/libmynd_sync_engine.so"]
