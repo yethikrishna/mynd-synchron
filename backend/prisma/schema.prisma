@@ -1,0 +1,87 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            String    @id @default(cuid())
+  email         String    @unique
+  name          String
+  passwordHash  String?
+  avatar        String?
+  role          String    @default("user")
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  channels      Channel[]
+  agents        Agent[]
+  teamMembers   TeamMember[]
+}
+
+model Channel {
+  id            String    @id @default(cuid())
+  name          String
+  status        String    @default("active")
+  lastSync      DateTime?
+  syncCount     Int       @default(0)
+  applications  String[]
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  userId        String
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  conflicts     Conflict[]
+}
+
+model Agent {
+  id            String    @id @default(cuid())
+  name          String
+  type          String
+  status        String    @default("disconnected")
+  lastActive    DateTime?
+  platform      String
+  apiKey        String?
+  permissions   String[]
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  userId        String
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Conflict {
+  id            String    @id @default(cuid())
+  type          String
+  severity      String
+  status        String    @default("pending")
+  sourceValue   Json
+  targetValue   Json
+  createdAt     DateTime  @default(now())
+  resolvedAt    DateTime?
+  channelId     String
+  channel       Channel   @relation(fields: [channelId], references: [id], onDelete: Cascade)
+}
+
+model TeamMember {
+  id            String    @id @default(cuid())
+  email         String
+  role          String    @default("member")
+  status        String    @default("pending")
+  createdAt     DateTime  @default(now())
+  userId        String
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model SyncLog {
+  id            String    @id @default(cuid())
+  channelId     String
+  status        String
+  message       String?
+  createdAt     DateTime  @default(now())
+}
